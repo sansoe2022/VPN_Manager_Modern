@@ -5,21 +5,22 @@ import sqlite3
 import downloads
 
 SOURCES = {
-    'ubuntu20': ('https://raw.githubusercontent.com/sansoe2022/x-ui/6f1c37f80f300c5337a29f7e4db79351ddc09b09/install.sh',
-                 '4274938735650b0723483a6d502981258d14e28523c82e9175165fec67ee650d'),
-    'ubuntu24': ('https://raw.githubusercontent.com/alireza0/x-ui/b59efb3f8654c0eafa82386ced0f13aa48a1dc66/install.sh',
-                 '309c5d2c5ea9be3851e389933fb1eff53bf08cc6baab5cf4b280fc87726f3568'),
+    'debian': (
+        'https://raw.githubusercontent.com/sansoe2022/x-ui/6f1c37f80f300c5337a29f7e4db79351ddc09b09/install.sh',
+        '4274938735650b0723483a6d502981258d14e28523c82e9175165fec67ee650d',
+    ),
+    'ubuntu': (
+        'https://raw.githubusercontent.com/alireza0/x-ui/b59efb3f8654c0eafa82386ced0f13aa48a1dc66/install.sh',
+        '309c5d2c5ea9be3851e389933fb1eff53bf08cc6baab5cf4b280fc87726f3568',
+    ),
 }
 
 
 def source(release):
-    version = int(release.get('VERSION_ID', '0').strip('"').split('.')[0])
     system = release.get('ID', '').strip('"')
-    if (system == 'ubuntu' and version in (20, 22)) or system == 'debian':
-        return SOURCES['ubuntu20']
-    if system == 'ubuntu' and version >= 24:
-        return SOURCES['ubuntu24']
-    raise ValueError('x-ui installation supports Ubuntu 20/22/24+ and Debian.')
+    if system in SOURCES:
+        return SOURCES[system]
+    raise ValueError('x-ui installation is supported on Ubuntu and Debian.')
 
 
 def install(m):
