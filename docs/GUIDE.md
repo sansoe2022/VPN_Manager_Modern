@@ -335,11 +335,13 @@ Passwords, locks, deletions and expiry use the shared Unix account data. With me
 Hysteria v1 lacks a per-client disconnect control API: revoking an active UDP
 session restarts the UDP daemon, so other valid UDP clients may briefly reconnect.
 
-**10 → 08** auto-detects the OS: sansoe2022/x-ui on Ubuntu 20/22 and Debian;
-alireza0/x-ui on Ubuntu 24+. The selected repository is printed before installation. Installer source is pinned/checksummed; upstream release downloads keep
-TLS certificate verification enabled. x-ui retains its own panel/inbound settings,
-and its installation/database are included in full backups. The old separate
-V2Ray menu installer has not been reintroduced.
+**10 → 08 → 1** uses alireza0/x-ui on Ubuntu regardless of the Ubuntu
+version. Debian keeps the existing sansoe2022/x-ui installer. The selected
+repository is printed before installation. The installer script is pinned and
+checksum-verified; upstream release downloads keep TLS certificate verification
+enabled. The VPN Manager's OS requirements are unchanged. x-ui retains its own
+panel/inbound settings, and full backups include its installation and database.
+The old separate V2Ray menu installer has not been reintroduced.
 
 Menu **11** uses a single-connection HTTPS bandwidth test (roughly 33 MB), showing
 HTTPS latency plus download/upload Mbps. If the primary server is unavailable,

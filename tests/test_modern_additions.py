@@ -94,11 +94,53 @@ class AccountsAndInstallers(unittest.TestCase):
         self.assertIn('User       : a',output.getvalue())
         self.assertIn('Password   : 1',output.getvalue())
 
-    def test_requested_xui_os_mapping(self):
-        self.assertIn('sansoe2022', xui.source({'ID':'ubuntu','VERSION_ID':'20.04'})[0])
-        self.assertIn('alireza0', xui.source({'ID':'ubuntu','VERSION_ID':'24.04'})[0])
-        self.assertIn('sansoe2022',xui.source({'ID':'ubuntu','VERSION_ID':'22.04'})[0])
-        self.assertIn('sansoe2022',xui.source({'ID':'debian','VERSION_ID':'13'})[0])
+    def test_xui_uses_one_pinned_installer_for_every_ubuntu_version(self):
+        url, digest = xui.source({'ID': 'ubuntu'})
+        self.assertRegex(url, r'^https://raw\.githubusercontent\.com/alireza0/x-ui/[0-9a-f]{40}/install\.sh$')
+        self.assertRegex(digest, r'^[0-9a-f]{64}$')
+        for version in ('20.04', '22.04', '23.10', '24.04', '26.04', '99.04', ''):
+            with self.subTest(version=version):
+                self.assertEqual(xui.source({'ID': '"ubuntu"', 'VERSION_ID': version}), (url, digest))
+
+    def test_xui_preserves_debian_and_rejects_other_systems(self):
+        for version in ('12', '13'):
+            with self.subTest(version=version):
+                self.assertIn('/sansoe2022/x-ui/', xui.source({'ID': 'debian', 'VERSION_ID': version})[0])
+        with self.assertRaises(ValueError):
+            xui.source({'ID': 'fedora', 'VERSION_ID': '42'})
+
+    def test_ubuntu22_xui_install_menu_downloads_alireza_and_keeps_tls_checks(self):
+        def fake_fetch(url, target, limit, digest):
+            target.write_text('wget --no-check-certificate https://example.invalid/release\n')
+            return target
+
+        def run(*args, **_kwargs):
+            if args[0] == 'bash':
+                self.assertNotIn('--no-check-certificate', Path(args[1]).read_text())
+
+        with tempfile.TemporaryDirectory() as directory:
+            release = Path(directory) / 'os-release'
+            release.write_text('ID=ubuntu\nVERSION_ID="22.04"\n')
+            paths = {'/etc/os-release': release, '/etc/x-ui/x-ui.db': Path(directory) / 'missing.db'}
+            core = SimpleNamespace(SERVICES=manager.SERVICES, choose=manager.choose,
+                                   run=Mock(side_effect=run), load=Mock(return_value={'enabled': []}),
+                                   save=Mock())
+            ui = classic.Classic(core)
+            with patch.object(ui, 'active', return_value=False), patch.object(ui, 'header'), \
+                 patch.object(ui, 'pause'), patch.object(ui, 'clear'), \
+                 patch.object(xui, 'Path', side_effect=lambda path: paths.get(path, Path(path))), \
+                 patch.object(xui.downloads, 'fetch', side_effect=fake_fetch) as fetch, \
+                 patch('builtins.input', side_effect=['10', '08', '1', '00', '00']), \
+                 contextlib.redirect_stdout(io.StringIO()):
+                ui.menu()
+        url, target, limit, digest = fetch.call_args.args
+        self.assertEqual((url, digest), xui.source({'ID': 'ubuntu'}))
+        self.assertEqual(target.name, 'install.sh')
+        self.assertEqual(limit, 2 * 1024 * 1024)
+        self.assertEqual(core.run.call_count, 2)
+        self.assertEqual(core.run.call_args_list[0].args, ('bash', str(target)))
+        core.run.assert_called_with('systemctl', 'is-active', '--quiet', 'x-ui')
+        core.save.assert_called_once_with({'enabled': ['xui'], 'xui_source': url})
 
     def test_udp_uses_existing_hash_and_expiry_instead_of_a_second_database(self):
         core=SimpleNamespace(managed=Mock(),capture=Mock(return_value='a:$hash:::::::'))
